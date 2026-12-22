@@ -33,6 +33,9 @@ fun QuestionnaireScreen(
 ) {
     var step by remember { mutableIntStateOf(1) }
     val totalSteps = 4
+    var ageText by remember { mutableStateOf(input.age.toString()) }
+    var heightText by remember { mutableStateOf(input.heightCm.toString()) }
+    var weightText by remember { mutableStateOf(input.weightKg.toString()) }
 
     Box(
         modifier = Modifier
@@ -128,30 +131,36 @@ fun QuestionnaireScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 NumberField(
                                     label = "Age",
-                                    value = input.age.toString(),
+                                    value = ageText,
                                     onValueChange = { txt ->
-                                        txt.toIntOrNull()?.let { age ->
-                                            onUpdate { it.copy(age = age.coerceIn(13, 95)) }
+                                        val digits = txt.filter { it.isDigit() }.take(2)
+                                        ageText = digits
+                                        digits.toIntOrNull()?.takeIf { it in 13..95 }?.let { age ->
+                                            onUpdate { it.copy(age = age) }
                                         }
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
                                 NumberField(
-                                    label = "Height (cm)",
-                                    value = input.heightCm.toString(),
+                                    label = "Ht (cm)",
+                                    value = heightText,
                                     onValueChange = { txt ->
-                                        txt.toIntOrNull()?.let { h ->
-                                            onUpdate { it.copy(heightCm = h.coerceIn(120, 230)) }
+                                        val digits = txt.filter { it.isDigit() }.take(3)
+                                        heightText = digits
+                                        digits.toIntOrNull()?.takeIf { it in 120..230 }?.let { h ->
+                                            onUpdate { it.copy(heightCm = h) }
                                         }
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
                                 NumberField(
-                                    label = "Weight (kg)",
-                                    value = input.weightKg.toString(),
+                                    label = "Wt (kg)",
+                                    value = weightText,
                                     onValueChange = { txt ->
-                                        txt.toIntOrNull()?.let { w ->
-                                            onUpdate { it.copy(weightKg = w.coerceIn(35, 220)) }
+                                        val digits = txt.filter { it.isDigit() }.take(3)
+                                        weightText = digits
+                                        digits.toIntOrNull()?.takeIf { it in 35..220 }?.let { w ->
+                                            onUpdate { it.copy(weightKg = w) }
                                         }
                                     },
                                     modifier = Modifier.weight(1f)
@@ -575,7 +584,7 @@ private fun NumberField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         colors = OutlinedTextFieldDefaults.colors(
