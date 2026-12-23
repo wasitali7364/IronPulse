@@ -54,6 +54,8 @@ data class UserProfileInput(
     val weightKg: Int = 74,
     val primaryGoal: FitnessGoal = FitnessGoal.MUSCLE_GAIN,
     val experienceLevel: ExperienceLevel = ExperienceLevel.BEGINNER,
+    val preferSingleBodyPart: Boolean = false,
+    val singleBodyPartTarget: String = "Full Rotation",
     val daysPerWeek: Int = 4,
     val sessionMinutes: Int = 60,
     val equipmentAccess: EquipmentAccess = EquipmentAccess.FULL_GYM,
@@ -98,19 +100,24 @@ data class WorkoutPlan(
     val goalLabel: String,
     val splitName: String,
     val daysPerWeek: Int,
-    // 1. Personal Profile Analysis
     val profileAnalysis: String,
-    // 2. Gym Routine Overview
     val splitRationale: String,
     val weeklyScheduleOutline: List<String>,
-    // 3. Detailed Workout Plan
     val trainingDays: List<TrainingDay>,
-    // 4. Progression Guidance
     val progressionGuidance: List<String>,
-    // 5. Cardio Recommendations
     val cardioRecommendations: String,
-    // 6. Lifestyle & Nutrition Notes
     val lifestyleAndNutritionNotes: List<String>,
-    // 7. Important Disclaimers
     val disclaimers: List<String>
+)
+
+data class SetLogEntry(
+    val weightKg: String = "",
+    val reps: String = "",
+    val completed: Boolean = false
+)
+
+data class CoachMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val isUser: Boolean,
+    val text: String
 )

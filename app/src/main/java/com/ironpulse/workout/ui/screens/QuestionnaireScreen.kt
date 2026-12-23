@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ fun QuestionnaireScreen(
     isGenerating: Boolean,
     errorMessage: String?,
     onUpdate: ((UserProfileInput) -> UserProfileInput) -> Unit,
+    onResetProfile: () -> Unit,
     onBack: () -> Unit,
     onOpenApiSetup: () -> Unit,
     onGenerateWithGemini: () -> Unit,
@@ -33,9 +35,10 @@ fun QuestionnaireScreen(
 ) {
     var step by remember { mutableIntStateOf(1) }
     val totalSteps = 4
-    var ageText by remember { mutableStateOf(input.age.toString()) }
-    var heightText by remember { mutableStateOf(input.heightCm.toString()) }
-    var weightText by remember { mutableStateOf(input.weightKg.toString()) }
+
+    var ageText by remember(input.age) { mutableStateOf(input.age.toString()) }
+    var heightText by remember(input.heightCm) { mutableStateOf(input.heightCm.toString()) }
+    var weightText by remember(input.weightKg) { mutableStateOf(input.weightKg.toString()) }
 
     Box(
         modifier = Modifier
@@ -70,14 +73,26 @@ fun QuestionnaireScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = IronColors.VoltLime
                     )
-                    Spacer(Modifier.width(48.dp))
+                    IconButton(
+                        enabled = !isGenerating,
+                        onClick = {
+                            onResetProfile()
+                            ageText = "26"
+                            heightText = "175"
+                            weightText = "74"
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Reset saved profile",
+                            tint = IronColors.SteelGray
+                        )
+                    }
                 }
 
                 LinearProgressIndicator(
                     progress = { step / totalSteps.toFloat() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
                     color = IronColors.VoltLime,
                     trackColor = IronColors.SlateSurface
                 )
@@ -93,11 +108,7 @@ fun QuestionnaireScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = errorMessage,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = IronColors.CrispWhite
-                            )
+                            Text(errorMessage, style = MaterialTheme.typography.bodyMedium, color = IronColors.CrispWhite)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 TextButton(onClick = onOpenApiSetup) {
                                     Text("Set API Key", color = IronColors.VoltLime)
@@ -113,9 +124,7 @@ fun QuestionnaireScreen(
 
             // Step Body
             LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 20.dp),
+                modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
@@ -124,7 +133,7 @@ fun QuestionnaireScreen(
                         item {
                             SectionHeader(
                                 title = "Your Physical Baseline",
-                                subtitle = "Used to calibrate training volume, nutrition targets, and recovery."
+                                subtitle = "Auto-saved for future workouts. Edit any value freely."
                             )
                         }
                         item {
@@ -195,8 +204,8 @@ fun QuestionnaireScreen(
                     2 -> {
                         item {
                             SectionHeader(
-                                title = "Goals & Training Level",
-                                subtitle = "Determines your rep ranges, rest periods, and exercise complexity."
+                                title = "Goals & Split Style",
+                                subtitle = "Choose your goal, experience, and whether you want single body-part days."
                             )
                         }
                         item {
@@ -209,6 +218,59 @@ fun QuestionnaireScreen(
                                         selected = input.primaryGoal == goal,
                                         onClick = { onUpdate { it.copy(primaryGoal = goal) } }
                                     )
+                                }
+                            }
+                        }
+                        item {
+                            Surface(
+                                color = if (input.preferSingleBodyPart) IronColors.VoltMuted else IronColors.Graphite,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, if (input.preferSingleBodyPart) IronColors.VoltLime else IronColors.Hairline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Single Body Part Workout", style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                "Focus each day on one muscle group (Bro Split / targeted session)",
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                        }
+                                        Switch(
+                                            checked = input.preferSingleBodyPart,
+                                            onCheckedChange = { checked ->
+                                                onUpdate { it.copy(preferSingleBodyPart = checked) }
+                                            },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = IronColors.Obsidian,
+                                                checkedTrackColor = IronColors.VoltLime
+                                            )
+                                        )
+                                    }
+
+                                    if (input.preferSingleBodyPart) {
+                                        Text("Select Target Muscle Group:", style = MaterialTheme.typography.bodyMedium, color = IronColors.VoltLime)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            listOf("Full Rotation", "Chest", "Back", "Shoulders", "Arms", "Legs", "Abs/Core").forEach { part ->
+                                                SelectChip(
+                                                    text = part,
+                                                    selected = input.singleBodyPartTarget == part,
+                                                    onClick = { onUpdate { it.copy(singleBodyPartTarget = part) } }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -411,21 +473,13 @@ fun QuestionnaireScreen(
                         }
                         item {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Include Warm-up & Cool-down",
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    Text(
-                                        text = "Dynamic mobility & post-session stretching",
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Text("Include Warm-up & Cool-down", style = MaterialTheme.typography.titleMedium)
+                                    Text("Dynamic mobility & post-session stretching", style = MaterialTheme.typography.bodyMedium)
                                 }
                                 Switch(
                                     checked = input.includeWarmupCooldown,
@@ -444,28 +498,17 @@ fun QuestionnaireScreen(
             }
 
             // Bottom CTA
-            Surface(
-                color = IronColors.Graphite,
-                border = BorderStroke(1.dp, IronColors.Hairline)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
-                ) {
+            Surface(color = IronColors.Graphite, border = BorderStroke(1.dp, IronColors.Hairline)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
                     Button(
                         enabled = !isGenerating,
-                        onClick = {
-                            if (step < totalSteps) step++ else onGenerateWithGemini()
-                        },
+                        onClick = { if (step < totalSteps) step++ else onGenerateWithGemini() },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = IronColors.VoltLime,
                             contentColor = IronColors.Obsidian
                         ),
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text(
                             text = if (step < totalSteps) "CONTINUE" else "GENERATE WITH GEMINI",
@@ -478,9 +521,7 @@ fun QuestionnaireScreen(
 
         if (isGenerating) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(IronColors.Obsidian.copy(alpha = 0.85f)),
+                modifier = Modifier.fillMaxSize().background(IronColors.Obsidian.copy(alpha = 0.85f)),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
@@ -494,12 +535,9 @@ fun QuestionnaireScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         CircularProgressIndicator(color = IronColors.VoltLime)
+                        Text("Designing Your Routine...", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Designing Your Routine...",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Gemini is tailoring your split, form cues, and recovery plan.",
+                            "Gemini is tailoring your split, form cues, and recovery plan.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -519,19 +557,11 @@ private fun SectionHeader(title: String, subtitle: String) {
 
 @Composable
 private fun FieldLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(bottom = 6.dp)
-    )
+    Text(text = text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
 }
 
 @Composable
-private fun SelectChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun SelectChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (selected) IronColors.VoltMuted else IronColors.Graphite,
         shape = RoundedCornerShape(12.dp),
@@ -549,38 +579,22 @@ private fun SelectChip(
 }
 
 @Composable
-private fun OptionCard(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun OptionCard(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (selected) IronColors.VoltMuted else IronColors.Graphite,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, if (selected) IronColors.VoltLime else IronColors.Hairline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (selected) IronColors.VoltLime else IronColors.CrispWhite
-            )
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = if (selected) IronColors.VoltLime else IronColors.CrispWhite)
             Text(text = subtitle, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
 @Composable
-private fun NumberField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun NumberField(label: String, value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -600,11 +614,7 @@ private fun NumberField(
 }
 
 @Composable
-private fun GymTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String
-) {
+private fun GymTextField(value: String, onValueChange: (String) -> Unit, placeholder: String) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

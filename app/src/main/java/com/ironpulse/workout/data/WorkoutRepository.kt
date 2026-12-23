@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 class WorkoutRepository(context: Context) {
 
@@ -27,6 +28,33 @@ class WorkoutRepository(context: Context) {
         current.add(0, plan)
         _savedWorkouts.value = current
         persistToDisk(current)
+    }
+
+    fun updateIfSaved(plan: WorkoutPlan) {
+        if (isSaved(plan.id)) {
+            saveWorkout(plan)
+        }
+    }
+
+    fun renameWorkout(planId: String, newTitle: String) {
+        val trimmed = newTitle.trim()
+        if (trimmed.isBlank()) return
+        val current = _savedWorkouts.value.map {
+            if (it.id == planId) it.copy(title = trimmed) else it
+        }
+        _savedWorkouts.value = current
+        persistToDisk(current)
+    }
+
+    fun duplicateWorkout(planId: String): WorkoutPlan? {
+        val original = _savedWorkouts.value.firstOrNull { it.id == planId } ?: return null
+        val copy = original.copy(
+            id = UUID.randomUUID().toString(),
+            title = "${original.title} (Copy)",
+            createdAtEpochMs = System.currentTimeMillis()
+        )
+        saveWorkout(copy)
+        return copy
     }
 
     fun deleteWorkout(planId: String) {

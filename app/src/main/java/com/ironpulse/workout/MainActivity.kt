@@ -38,10 +38,16 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
     val savedWorkouts by vm.savedWorkouts.collectAsState()
     val profileInput by vm.profileInput.collectAsState()
     val activePlan by vm.activePlan.collectAsState()
+    val activeDayIndex by vm.activeDayIndex.collectAsState()
     val apiKey by vm.apiKey.collectAsState()
     val modelName by vm.modelName.collectAsState()
     val isGenerating by vm.isGenerating.collectAsState()
     val generationError by vm.generationError.collectAsState()
+    val actionMessage by vm.actionMessage.collectAsState()
+    val isTestingKey by vm.isTestingKey.collectAsState()
+    val keyTestResult by vm.keyTestResult.collectAsState()
+    val coachMessages by vm.coachMessages.collectAsState()
+    val isCoachThinking by vm.isCoachThinking.collectAsState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -96,7 +102,7 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                                 popUpTo("home")
                             }
                         },
-                        icon = { Icon(Icons.Rounded.Key, contentDescription = "API Key") },
+                        icon = { Icon(Icons.Rounded.Key, contentDescription = "API Setup") },
                         label = { Text("API Setup") },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = IronColors.Obsidian,
@@ -120,10 +126,8 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     savedWorkouts = savedWorkouts,
                     hasApiKey = apiKey.isNotBlank(),
                     onOpenApiSetup = { navController.navigate("api_setup") },
-                    onStartNewWorkout = {
-                        vm.resetQuestionnaire()
-                        navController.navigate("questionnaire")
-                    },
+                    onOpenCalculator = { navController.navigate("calculator") },
+                    onStartNewWorkout = { navController.navigate("questionnaire") },
                     onOpenSavedList = { navController.navigate("saved") },
                     onOpenPlan = { plan ->
                         vm.selectPlan(plan)
@@ -135,10 +139,16 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                 ApiSetupScreen(
                     currentKey = apiKey,
                     currentModel = modelName,
+                    isTestingKey = isTestingKey,
+                    keyTestResult = keyTestResult,
                     onSaveKey = { key, model -> vm.saveGeminiApiKey(key, model) },
+                    onTestKey = { key, model -> vm.testGeminiApiKey(key, model) },
                     onClearKey = { vm.clearGeminiApiKey() },
                     onBack = { navController.popBackStack() }
                 )
+            }
+            composable("calculator") {
+                CalculatorScreen(onBack = { navController.popBackStack() })
             }
             composable("questionnaire") {
                 QuestionnaireScreen(
@@ -146,6 +156,7 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     isGenerating = isGenerating,
                     errorMessage = generationError,
                     onUpdate = { transform -> vm.updateProfile(transform) },
+                    onResetProfile = { vm.resetQuestionnaire() },
                     onBack = { navController.popBackStack() },
                     onOpenApiSetup = {
                         vm.clearGenerationError()
@@ -174,6 +185,8 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                         vm.selectPlan(plan)
                         navController.navigate("detail")
                     },
+                    onRenamePlan = { id, title -> vm.renameSavedPlan(id, title) },
+                    onDuplicatePlan = { id -> vm.duplicateSavedPlan(id) },
                     onDeletePlan = { id -> vm.deleteSavedPlan(id) }
                 )
             }
@@ -182,7 +195,45 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     PlanDetailScreen(
                         plan = plan,
                         isSaved = vm.isPlanSaved(plan.id),
+                        isBusy = isGenerating,
+                        actionMessage = actionMessage,
+                        onClearMessage = { vm.clearActionMessage() },
                         onSavePlan = { vm.saveActivePlan() },
+                        onStartWorkout = { dayIdx ->
+                            vm.startActiveWorkout(dayIdx)
+                            navController.navigate("active_workout")
+                        },
+                        onOpenCoach = { navController.navigate("coach") },
+                        onSwapExercise = { dIdx, eIdx -> vm.swapExercise(dIdx, eIdx) },
+                        onRegenerateDay = { dIdx, note -> vm.regenerateDay(dIdx, note) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable("active_workout") {
+                val plan = activePlan
+                val day = plan?.trainingDays?.getOrNull(activeDayIndex)
+                if (day != null) {
+                    ActiveWorkoutScreen(
+                        day = day,
+                        getLastLogs = { name -> vm.getLastLogs(name) },
+                        onSwapExercise = { exIdx -> vm.swapExercise(activeDayIndex, exIdx) },
+                        onOpenCalculator = { navController.navigate("calculator") },
+                        onFinishWorkout = { logs ->
+                            vm.saveWorkoutLogs(logs)
+                            navController.popBackStack()
+                        },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable("coach") {
+                activePlan?.let { plan ->
+                    CoachChatScreen(
+                        planTitle = plan.title,
+                        messages = coachMessages,
+                        isThinking = isCoachThinking,
+                        onSendQuestion = { q -> vm.sendCoachQuestion(q) },
                         onBack = { navController.popBackStack() }
                     )
                 }
