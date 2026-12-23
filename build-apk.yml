@@ -23,10 +23,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Fix kotlin-android plugin declaration if needed
+      - name: Fix gradle/libs.versions.toml typos if needed
         run: |
           if [ -f gradle/libs.versions.toml ]; then
             sed -i 's/name = "org.jetbrains.kotlin.android", *//g' gradle/libs.versions.toml
+            sed -i 's/group = "androidx.core.ktx"/group = "androidx.core"/g' gradle/libs.versions.toml
           fi
 
       - name: Build Debug APK
