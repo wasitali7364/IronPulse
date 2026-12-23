@@ -18,10 +18,20 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Fix gradle/libs.versions.toml typos if needed
+        run: |
+          if [ -f gradle/libs.versions.toml ]; then
+            sed -i 's/name = "org.jetbrains.kotlin.android", *//g' gradle/libs.versions.toml
+            sed -i 's/group = "androidx.core.ktx"/group = "androidx.core"/g' gradle/libs.versions.toml
+          fi
 
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon

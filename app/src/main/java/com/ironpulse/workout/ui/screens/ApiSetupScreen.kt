@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -24,7 +25,10 @@ import com.ironpulse.workout.ui.theme.IronColors
 fun ApiSetupScreen(
     currentKey: String,
     currentModel: String,
+    isTestingKey: Boolean,
+    keyTestResult: Pair<Boolean, String>?,
     onSaveKey: (String, String) -> Unit,
+    onTestKey: (String, String) -> Unit,
     onClearKey: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -38,7 +42,7 @@ fun ApiSetupScreen(
             .fillMaxSize()
             .background(IronColors.Obsidian)
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -72,18 +76,11 @@ fun ApiSetupScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Key,
-                        contentDescription = null,
-                        tint = IronColors.VoltLime
-                    )
-                    Text(
-                        text = "Connect Your Gemini Key",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Icon(Icons.Rounded.Key, contentDescription = null, tint = IronColors.VoltLime)
+                    Text("Connect Your Gemini Key", style = MaterialTheme.typography.titleLarge)
                 }
                 Text(
-                    text = "Paste your Google AI Studio Gemini API key below. It is stored locally on your device and used directly when generating personalized workout plans.",
+                    text = "Paste your Google AI Studio Gemini API key below. Use Test Key to verify it works before generating plans.",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
@@ -137,22 +134,43 @@ fun ApiSetupScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Button(
-                    onClick = {
-                        onSaveKey(keyInput, modelInput)
-                        savedBanner = true
-                    },
-                    enabled = keyInput.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = IronColors.VoltLime,
-                        contentColor = IronColors.Obsidian
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("SAVE API KEY", style = MaterialTheme.typography.labelLarge)
+                    Button(
+                        onClick = {
+                            onSaveKey(keyInput, modelInput)
+                            savedBanner = true
+                        },
+                        enabled = keyInput.isNotBlank() && !isTestingKey,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = IronColors.VoltLime,
+                            contentColor = IronColors.Obsidian
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("SAVE KEY", style = MaterialTheme.typography.labelLarge)
+                    }
+
+                    OutlinedButton(
+                        onClick = { onTestKey(keyInput, modelInput) },
+                        enabled = keyInput.isNotBlank() && !isTestingKey,
+                        border = BorderStroke(1.dp, IronColors.VoltLime),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        if (isTestingKey) {
+                            CircularProgressIndicator(
+                                color = IronColors.VoltLime,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Text("TEST KEY", color = IronColors.VoltLime, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
 
                 if (currentKey.isNotBlank()) {
@@ -170,7 +188,28 @@ fun ApiSetupScreen(
             }
         }
 
-        if (savedBanner || currentKey.isNotBlank()) {
+        if (keyTestResult != null) {
+            val (ok, msg) = keyTestResult
+            Surface(
+                color = if (ok) IronColors.VoltMuted else IronColors.CoralMuted,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, if (ok) IronColors.VoltLime else IronColors.CoralAlert),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = if (ok) IronColors.VoltLime else IronColors.CoralAlert
+                    )
+                    Text(text = msg, style = MaterialTheme.typography.bodyMedium, color = IronColors.CrispWhite)
+                }
+            }
+        } else if (savedBanner || currentKey.isNotBlank()) {
             Surface(
                 color = IronColors.VoltMuted,
                 shape = RoundedCornerShape(14.dp),
@@ -182,13 +221,9 @@ fun ApiSetupScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = IronColors.VoltLime
-                    )
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = IronColors.VoltLime)
                     Text(
-                        text = if (savedBanner) "API key saved! Ready to generate with Gemini." else "Gemini API key is configured and ready.",
+                        text = if (savedBanner) "API key saved! Tap TEST KEY to verify connectivity." else "Gemini API key is saved on this device.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = IronColors.CrispWhite
                     )

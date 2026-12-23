@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle inner ring -->
+    <path
+        android:fillColor="#283308"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
+    <!-- Outer left plate -->
+    <path
+        android:fillColor="#C8FF00"
+        android:pathData="M29,44 L33,44 A2,2 0 0,1 35,46 L35,62 A2,2 0 0,1 33,64 L29,64 A2,2 0 0,1 27,62 L27,46 A2,2 0 0,1 29,44 Z" />
+    <!-- Inner left plate -->
+    <path
+        android:fillColor="#C8FF00"
+        android:pathData="M38,37 L42,37 A2,2 0 0,1 44,39 L44,69 A2,2 0 0,1 42,71 L38,71 A2,2 0 0,1 36,69 L36,39 A2,2 0 0,1 38,37 Z" />
+    <!-- Center bar -->
+    <path
+        android:fillColor="#F5F7FA"
+        android:pathData="M44,51 L64,51 L64,57 L44,57 Z" />
+    <!-- Inner right plate -->
+    <path
+        android:fillColor="#C8FF00"
+        android:pathData="M66,37 L70,37 A2,2 0 0,1 72,39 L72,69 A2,2 0 0,1 70,71 L66,71 A2,2 0 0,1 64,69 L64,39 A2,2 0 0,1 66,37 Z" />
+    <!-- Outer right plate -->
+    <path
+        android:fillColor="#C8FF00"
+        android:pathData="M75,44 L79,44 A2,2 0 0,1 81,46 L81,62 A2,2 0 0,1 79,64 L75,64 A2,2 0 0,1 73,62 L73,46 A2,2 0 0,1 75,44 Z" />
+</vector>
