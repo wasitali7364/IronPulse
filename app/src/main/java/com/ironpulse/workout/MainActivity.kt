@@ -5,9 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -35,8 +33,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
     val navController = rememberNavController()
+    val users by vm.users.collectAsState()
+    val activeUser by vm.activeUser.collectAsState()
     val savedWorkouts by vm.savedWorkouts.collectAsState()
     val profileInput by vm.profileInput.collectAsState()
+    val dietInput by vm.dietInput.collectAsState()
+    val dietPlan by vm.dietPlan.collectAsState()
+    val mealLogs by vm.mealLogs.collectAsState()
     val activePlan by vm.activePlan.collectAsState()
     val activeDayIndex by vm.activeDayIndex.collectAsState()
     val apiKey by vm.apiKey.collectAsState()
@@ -48,69 +51,61 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
     val keyTestResult by vm.keyTestResult.collectAsState()
     val coachMessages by vm.coachMessages.collectAsState()
     val isCoachThinking by vm.isCoachThinking.collectAsState()
+    val isAnalyzingMeal by vm.isAnalyzingMeal.collectAsState()
+    val analyzedPreview by vm.analyzedMealPreview.collectAsState()
+    val mealAnalysisError by vm.mealAnalysisError.collectAsState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = currentRoute == "home" || currentRoute == "saved" || currentRoute == "api_setup"
+    val mainRoutes = setOf("home", "diet", "calories", "saved", "api_setup")
+    val showBottomBar = currentRoute in mainRoutes
 
     Scaffold(
         containerColor = IronColors.Obsidian,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(
-                    containerColor = IronColors.Graphite,
-                    contentColor = IronColors.CrispWhite
-                ) {
+                NavigationBar(containerColor = IronColors.Graphite, contentColor = IronColors.CrispWhite) {
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = IronColors.Obsidian,
+                        selectedTextColor = IronColors.VoltLime,
+                        indicatorColor = IronColors.VoltLime,
+                        unselectedIconColor = IronColors.SteelGray,
+                        unselectedTextColor = IronColors.SteelGray
+                    )
                     NavigationBarItem(
                         selected = currentRoute == "home",
-                        onClick = {
-                            navController.navigate("home") {
-                                popUpTo("home") { inclusive = true }
-                            }
-                        },
+                        onClick = { navController.navigate("home") { popUpTo("home") { inclusive = true } } },
                         icon = { Icon(Icons.Rounded.FitnessCenter, contentDescription = "Train") },
                         label = { Text("Train") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = IronColors.Obsidian,
-                            selectedTextColor = IronColors.VoltLime,
-                            indicatorColor = IronColors.VoltLime,
-                            unselectedIconColor = IronColors.SteelGray,
-                            unselectedTextColor = IronColors.SteelGray
-                        )
+                        colors = navColors
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == "diet",
+                        onClick = { navController.navigate("diet") { popUpTo("home") } },
+                        icon = { Icon(Icons.Rounded.Restaurant, contentDescription = "Diet") },
+                        label = { Text("Diet") },
+                        colors = navColors
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == "calories",
+                        onClick = { navController.navigate("calories") { popUpTo("home") } },
+                        icon = { Icon(Icons.Rounded.CameraAlt, contentDescription = "Calories") },
+                        label = { Text("Track") },
+                        colors = navColors
                     )
                     NavigationBarItem(
                         selected = currentRoute == "saved",
-                        onClick = {
-                            navController.navigate("saved") {
-                                popUpTo("home")
-                            }
-                        },
+                        onClick = { navController.navigate("saved") { popUpTo("home") } },
                         icon = { Icon(Icons.Rounded.Bookmark, contentDescription = "Saved") },
                         label = { Text("Saved") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = IronColors.Obsidian,
-                            selectedTextColor = IronColors.VoltLime,
-                            indicatorColor = IronColors.VoltLime,
-                            unselectedIconColor = IronColors.SteelGray,
-                            unselectedTextColor = IronColors.SteelGray
-                        )
+                        colors = navColors
                     )
                     NavigationBarItem(
                         selected = currentRoute == "api_setup",
-                        onClick = {
-                            navController.navigate("api_setup") {
-                                popUpTo("home")
-                            }
-                        },
-                        icon = { Icon(Icons.Rounded.Key, contentDescription = "API Setup") },
-                        label = { Text("API Setup") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = IronColors.Obsidian,
-                            selectedTextColor = IronColors.VoltLime,
-                            indicatorColor = IronColors.VoltLime,
-                            unselectedIconColor = IronColors.SteelGray,
-                            unselectedTextColor = IronColors.SteelGray
-                        )
+                        onClick = { navController.navigate("api_setup") { popUpTo("home") } },
+                        icon = { Icon(Icons.Rounded.Key, contentDescription = "API") },
+                        label = { Text("API") },
+                        colors = navColors
                     )
                 }
             }
@@ -118,13 +113,32 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = "home",
+            startDestination = "user_select",
             modifier = Modifier.padding(innerPadding)
         ) {
+            composable("user_select") {
+                UserSelectionScreen(
+                    users = users,
+                    onSelectUser = { user ->
+                        vm.selectUser(user)
+                        navController.navigate("home") {
+                            popUpTo("user_select") { inclusive = true }
+                        }
+                    },
+                    onAddUser = { name -> vm.addUser(name) },
+                    onRemoveUser = { id -> vm.removeUser(id) }
+                )
+            }
             composable("home") {
                 HomeScreen(
+                    activeUserName = activeUser?.name ?: "Athlete",
                     savedWorkouts = savedWorkouts,
                     hasApiKey = apiKey.isNotBlank(),
+                    onSwitchUser = {
+                        navController.navigate("user_select") {
+                            popUpTo("home") { inclusive = true }
+                        }
+                    },
                     onOpenApiSetup = { navController.navigate("api_setup") },
                     onOpenCalculator = { navController.navigate("calculator") },
                     onStartNewWorkout = { navController.navigate("questionnaire") },
@@ -133,6 +147,50 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                         vm.selectPlan(plan)
                         navController.navigate("detail")
                     }
+                )
+            }
+            composable("diet") {
+                DietPlanScreen(
+                    userName = activeUser?.name ?: "Athlete",
+                    dietPlan = dietPlan,
+                    onStartDietQuestionnaire = {
+                        vm.clearGenerationError()
+                        navController.navigate("diet_questionnaire")
+                    }
+                )
+            }
+            composable("diet_questionnaire") {
+                DietQuestionnaireScreen(
+                    input = dietInput,
+                    isGenerating = isGenerating,
+                    errorMessage = generationError,
+                    onUpdate = { transform -> vm.updateDietInput(transform) },
+                    onGenerateWithGemini = {
+                        vm.generateDietWithGemini { navController.popBackStack() }
+                    },
+                    onGenerateOffline = {
+                        vm.generateDietOffline { navController.popBackStack() }
+                    },
+                    onOpenApiSetup = {
+                        vm.clearGenerationError()
+                        navController.navigate("api_setup")
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable("calories") {
+                CalorieCounterScreen(
+                    userName = activeUser?.name ?: "Athlete",
+                    dietPlan = dietPlan,
+                    mealLogs = mealLogs,
+                    isAnalyzingMeal = isAnalyzingMeal,
+                    analyzedPreview = analyzedPreview,
+                    analysisError = mealAnalysisError,
+                    onAnalyzePhoto = { uri -> vm.analyzeMealPhoto(uri) },
+                    onConfirmAnalyzedMeal = { vm.confirmAddAnalyzedMeal() },
+                    onDismissAnalyzedMeal = { vm.dismissAnalyzedMeal() },
+                    onAddManualMeal = { t, c, p, cb, f -> vm.addManualMeal(t, c, p, cb, f) },
+                    onDeleteMeal = { id -> vm.deleteMealLog(id) }
                 )
             }
             composable("api_setup") {
@@ -164,16 +222,12 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     },
                     onGenerateWithGemini = {
                         vm.generatePlanWithGemini {
-                            navController.navigate("detail") {
-                                popUpTo("home")
-                            }
+                            navController.navigate("detail") { popUpTo("home") }
                         }
                     },
                     onGenerateOfflineFallback = {
                         vm.generatePlanOfflineFallback {
-                            navController.navigate("detail") {
-                                popUpTo("home")
-                            }
+                            navController.navigate("detail") { popUpTo("home") }
                         }
                     }
                 )

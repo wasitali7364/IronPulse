@@ -12,14 +12,20 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-class WorkoutRepository(context: Context) {
+class WorkoutRepository(private val context: Context) {
 
-    private val storageFile = File(context.filesDir, "saved_workouts.json")
+    private var currentUserId: String = "default_user"
     private val _savedWorkouts = MutableStateFlow<List<WorkoutPlan>>(emptyList())
     val savedWorkouts: StateFlow<List<WorkoutPlan>> = _savedWorkouts.asStateFlow()
 
-    init {
+    fun setActiveUser(userId: String) {
+        currentUserId = userId
         _savedWorkouts.value = loadFromDisk()
+    }
+
+    private fun storageFile(): File {
+        val dir = File(context.filesDir, "users/$currentUserId").apply { mkdirs() }
+        return File(dir, "saved_workouts.json")
     }
 
     fun saveWorkout(plan: WorkoutPlan) {
@@ -63,21 +69,19 @@ class WorkoutRepository(context: Context) {
         persistToDisk(current)
     }
 
-    fun isSaved(planId: String): Boolean {
-        return _savedWorkouts.value.any { it.id == planId }
-    }
+    fun isSaved(planId: String): Boolean = _savedWorkouts.value.any { it.id == planId }
 
     private fun persistToDisk(plans: List<WorkoutPlan>) {
         val array = JSONArray()
         plans.forEach { array.put(planToJson(it)) }
-        storageFile.writeText(array.toString(), Charsets.UTF_8)
+        storageFile().writeText(array.toString(), Charsets.UTF_8)
     }
 
     private fun loadFromDisk(): List<WorkoutPlan> {
-        if (!storageFile.exists()) return emptyList()
+        val file = storageFile()
+        if (!file.exists()) return emptyList()
         return try {
-            val raw = storageFile.readText(Charsets.UTF_8)
-            val array = JSONArray(raw)
+            val array = JSONArray(file.readText(Charsets.UTF_8))
             (0 until array.length()).map { idx -> jsonToPlan(array.getJSONObject(idx)) }
         } catch (_: Exception) {
             emptyList()
@@ -127,7 +131,6 @@ class WorkoutRepository(context: Context) {
 
     private fun jsonToPlan(obj: JSONObject): WorkoutPlan {
         fun JSONArray.toStringList(): List<String> = (0 until length()).map { getString(it) }
-
         val daysArray = obj.getJSONArray("trainingDays")
         val days = (0 until daysArray.length()).map { i ->
             val d = daysArray.getJSONObject(i)
@@ -154,7 +157,6 @@ class WorkoutRepository(context: Context) {
                 cooldown = d.getJSONArray("cooldown").toStringList()
             )
         }
-
         return WorkoutPlan(
             id = obj.getString("id"),
             title = obj.getString("title"),

@@ -5,9 +5,15 @@ import com.ironpulse.workout.model.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-class UserProfileRepository(context: Context) {
+class UserProfileRepository(private val context: Context) {
 
-    private val prefs = context.getSharedPreferences("ironpulse_profile", Context.MODE_PRIVATE)
+    private var currentUserId: String = "default_user"
+
+    fun setActiveUser(userId: String) {
+        currentUserId = userId
+    }
+
+    private fun prefs() = context.getSharedPreferences("ironpulse_profile_$currentUserId", Context.MODE_PRIVATE)
 
     fun saveProfile(input: UserProfileInput) {
         val obj = JSONObject().apply {
@@ -35,11 +41,11 @@ class UserProfileRepository(context: Context) {
             put("exercisePreferences", input.exercisePreferences)
             put("includeWarmupCooldown", input.includeWarmupCooldown)
         }
-        prefs.edit().putString(KEY_PROFILE, obj.toString()).apply()
+        prefs().edit().putString(KEY_PROFILE, obj.toString()).apply()
     }
 
     fun loadProfile(): UserProfileInput {
-        val raw = prefs.getString(KEY_PROFILE, null) ?: return UserProfileInput()
+        val raw = prefs().getString(KEY_PROFILE, null) ?: return UserProfileInput()
         return try {
             val obj = JSONObject(raw)
             fun JSONArray?.toStringSet(): Set<String> {
@@ -77,7 +83,7 @@ class UserProfileRepository(context: Context) {
     }
 
     fun clearProfile() {
-        prefs.edit().remove(KEY_PROFILE).apply()
+        prefs().edit().remove(KEY_PROFILE).apply()
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String, default: T): T {
