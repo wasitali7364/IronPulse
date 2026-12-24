@@ -12,13 +12,26 @@ android {
         applicationId = "com.ironpulse.workout"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
+    }
+
+    signingConfigs {
+        create("ironpulseConsistent") {
+            storeFile = file("ironpulse.keystore")
+            storePassword = "ironpulse2026"
+            keyAlias = "ironpulse"
+            keyPassword = "ironpulse2026"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("ironpulseConsistent")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("ironpulseConsistent")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -45,7 +58,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.ui.tooling-preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)

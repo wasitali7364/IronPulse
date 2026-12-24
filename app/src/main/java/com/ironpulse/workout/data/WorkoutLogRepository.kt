@@ -6,20 +6,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class WorkoutLogRepository(context: Context) {
+class WorkoutLogRepository(private val context: Context) {
 
-    private val storageFile = File(context.filesDir, "exercise_logs.json")
+    private var currentUserId: String = "default_user"
+
+    fun setActiveUser(userId: String) {
+        currentUserId = userId
+    }
+
+    private fun storageFile(): File {
+        val dir = File(context.filesDir, "users/$currentUserId").apply { mkdirs() }
+        return File(dir, "exercise_logs.json")
+    }
 
     fun getLastLogs(exerciseName: String): List<SetLogEntry> {
         val root = loadRoot()
         val arr = root.optJSONArray(exerciseName.lowercase().trim()) ?: return emptyList()
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            SetLogEntry(
-                weightKg = o.optString("w", ""),
-                reps = o.optString("r", ""),
-                completed = false
-            )
+            SetLogEntry(weightKg = o.optString("w", ""), reps = o.optString("r", ""), completed = false)
         }
     }
 
@@ -38,13 +43,14 @@ class WorkoutLogRepository(context: Context) {
                 root.put(exerciseName.lowercase().trim(), arr)
             }
         }
-        storageFile.writeText(root.toString(), Charsets.UTF_8)
+        storageFile().writeText(root.toString(), Charsets.UTF_8)
     }
 
     private fun loadRoot(): JSONObject {
-        if (!storageFile.exists()) return JSONObject()
+        val file = storageFile()
+        if (!file.exists()) return JSONObject()
         return try {
-            JSONObject(storageFile.readText(Charsets.UTF_8))
+            JSONObject(file.readText(Charsets.UTF_8))
         } catch (_: Exception) {
             JSONObject()
         }

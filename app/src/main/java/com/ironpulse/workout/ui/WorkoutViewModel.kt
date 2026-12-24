@@ -1,12 +1,12 @@
 package com.ironpulse.workout.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.ironpulse.workout.data.ApiKeyRepository
-import com.ironpulse.workout.data.UserProfileRepository
-import com.ironpulse.workout.data.WorkoutLogRepository
-import com.ironpulse.workout.data.WorkoutRepository
+import com.ironpulse.workout.data.*
+import com.ironpulse.workout.engine.DietCalculator
+import com.ironpulse.workout.engine.GeminiNutritionService
 import com.ironpulse.workout.engine.GeminiWorkoutService
 import com.ironpulse.workout.engine.WorkoutGenerator
 import com.ironpulse.workout.model.*
@@ -14,20 +14,34 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class WorkoutViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val userAccountRepo = UserAccountRepository(application.applicationContext)
     private val repository = WorkoutRepository(application.applicationContext)
     private val apiKeyRepository = ApiKeyRepository(application.applicationContext)
     private val profileRepository = UserProfileRepository(application.applicationContext)
     private val logRepository = WorkoutLogRepository(application.applicationContext)
+    private val nutritionRepository = NutritionRepository(application.applicationContext)
 
+    val users: StateFlow<List<AppUser>> = userAccountRepo.users
     val savedWorkouts: StateFlow<List<WorkoutPlan>> = repository.savedWorkouts
     val apiKey: StateFlow<String> = apiKeyRepository.apiKey
     val modelName: StateFlow<String> = apiKeyRepository.modelName
+    val dietPlan: StateFlow<DietPlan?> = nutritionRepository.dietPlan
+    val mealLogs: StateFlow<List<MealLogEntry>> = nutritionRepository.mealLogs
 
-    private val _profileInput = MutableStateFlow(profileRepository.loadProfile())
+    private val _activeUser = MutableStateFlow<AppUser?>(null)
+    val activeUser: StateFlow<AppUser?> = _activeUser.asStateFlow()
+
+    private val _profileInput = MutableStateFlow(UserProfileInput())
     val profileInput: StateFlow<UserProfileInput> = _profileInput.asStateFlow()
+
+    private val _dietInput = MutableStateFlow(DietQuestionnaireInput())
+    val dietInput: StateFlow<DietQuestionnaireInput> = _dietInput.asStateFlow()
 
     private val _activePlan = MutableStateFlow<WorkoutPlan?>(null)
     val activePlan: StateFlow<WorkoutPlan?> = _activePlan.asStateFlow()
@@ -58,6 +72,48 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val _isCoachThinking = MutableStateFlow(false)
     val isCoachThinking: StateFlow<Boolean> = _isCoachThinking.asStateFlow()
 
+    // Meal Snap analysis state
+    private val _isAnalyzingMeal = MutableStateFlow(false)
+    val isAnalyzingMeal: StateFlow<Boolean> = _isAnalyzingMeal.asStateFlow()
+
+    private val _analyzedMealPreview = MutableStateFlow<MealLogEntry?>(null)
+    val analyzedMealPreview: StateFlow<MealLogEntry?> = _analyzedMealPreview.asStateFlow()
+
+    private val _mealAnalysisError = MutableStateFlow<String?>(null)
+    val mealAnalysisError: StateFlow<String?> = _mealAnalysisError.asStateFlow()
+
+    // --- Multi-User Management ---
+    fun selectUser(user: AppUser) {
+        _activeUser.value = user
+        repository.setActiveUser(user.id)
+        profileRepository.setActiveUser(user.id)
+        logRepository.setActiveUser(user.id)
+        nutritionRepository.setActiveUser(user.id)
+
+        val loadedProfile = profileRepository.loadProfile()
+        _profileInput.value = loadedProfile
+        _dietInput.value = _dietInput.value.copy(
+            age = loadedProfile.age,
+            gender = loadedProfile.gender,
+            heightCm = loadedProfile.heightCm,
+            weightKg = loadedProfile.weightKg
+        )
+        _activePlan.value = null
+        _coachMessages.value = emptyList()
+        _analyzedMealPreview.value = null
+        _mealAnalysisError.value = null
+    }
+
+    fun addUser(name: String): AppUser = userAccountRepo.addUser(name)
+
+    fun removeUser(userId: String) {
+        userAccountRepo.removeUser(userId)
+        if (_activeUser.value?.id == userId) {
+            _activeUser.value = null
+        }
+    }
+
+    // --- Profile & Questionnaire ---
     fun updateProfile(transform: (UserProfileInput) -> UserProfileInput) {
         val next = transform(_profileInput.value)
         _profileInput.value = next
@@ -71,10 +127,15 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _generationError.value = null
     }
 
+    fun updateDietInput(transform: (DietQuestionnaireInput) -> DietQuestionnaireInput) {
+        _dietInput.value = transform(_dietInput.value)
+    }
+
     fun clearActionMessage() {
         _actionMessage.value = null
     }
 
+    // --- API Key ---
     fun saveGeminiApiKey(key: String, model: String = ApiKeyRepository.DEFAULT_MODEL) {
         apiKeyRepository.saveApiKey(key, model)
         _generationError.value = null
@@ -92,11 +153,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val result = GeminiWorkoutService.testApiKey(key, model)
             _isTestingKey.value = false
-            result.onSuccess { msg ->
-                _keyTestResult.value = true to msg
-            }.onFailure { err ->
-                _keyTestResult.value = false to (err.message ?: "API key test failed.")
-            }
+            result.onSuccess { msg -> _keyTestResult.value = true to msg }
+                .onFailure { err -> _keyTestResult.value = false to (err.message ?: "API key test failed.") }
         }
     }
 
@@ -104,6 +162,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _generationError.value = null
     }
 
+    // --- Workout Generation ---
     fun generatePlanWithGemini(onSuccess: () -> Unit) {
         val currentKey = apiKeyRepository.apiKey.value
         if (currentKey.isBlank()) {
@@ -173,7 +232,6 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun isPlanSaved(planId: String): Boolean = repository.isSaved(planId)
 
-    // Exercise Swap (Gemini with offline fallback)
     fun swapExercise(dayIndex: Int, exerciseIndex: Int) {
         val plan = _activePlan.value ?: return
         val day = plan.trainingDays.getOrNull(dayIndex) ?: return
@@ -183,14 +241,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _isGenerating.value = true
         viewModelScope.launch {
             val replacement = if (key.isNotBlank()) {
-                GeminiWorkoutService.swapExercise(
-                    apiKey = key,
-                    modelName = apiKeyRepository.modelName.value,
-                    current = currentEx,
-                    input = _profileInput.value
-                ).getOrElse {
-                    WorkoutGenerator.swapExerciseOffline(currentEx, _profileInput.value)
-                }
+                GeminiWorkoutService.swapExercise(key, apiKeyRepository.modelName.value, currentEx, _profileInput.value)
+                    .getOrElse { WorkoutGenerator.swapExerciseOffline(currentEx, _profileInput.value) }
             } else {
                 WorkoutGenerator.swapExerciseOffline(currentEx, _profileInput.value)
             }
@@ -205,7 +257,6 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Regenerate Single Day
     fun regenerateDay(dayIndex: Int, tweakInstruction: String) {
         val plan = _activePlan.value ?: return
         val day = plan.trainingDays.getOrNull(dayIndex) ?: return
@@ -218,11 +269,9 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _isGenerating.value = true
         viewModelScope.launch {
             val result = GeminiWorkoutService.regenerateSingleDay(
-                apiKey = key,
-                modelName = apiKeyRepository.modelName.value,
-                currentDay = day,
-                instruction = tweakInstruction.ifBlank { "Fresh exercise variations with similar goals" },
-                input = _profileInput.value
+                key, apiKeyRepository.modelName.value, day,
+                tweakInstruction.ifBlank { "Fresh exercise variations with similar goals" },
+                _profileInput.value
             )
             _isGenerating.value = false
             result.onSuccess { newDay ->
@@ -237,7 +286,6 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Ask Your Coach
     fun sendCoachQuestion(question: String) {
         val plan = _activePlan.value ?: return
         val trimmed = question.trim()
@@ -246,32 +294,109 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _coachMessages.value = _coachMessages.value + CoachMessage(isUser = true, text = trimmed)
         val key = apiKeyRepository.apiKey.value
         if (key.isBlank()) {
-            _coachMessages.value = _coachMessages.value + CoachMessage(
-                isUser = false,
-                text = "Please add and save your Gemini API key in API Setup to chat with your coach."
-            )
+            _coachMessages.value = _coachMessages.value + CoachMessage(isUser = false, text = "Please add your Gemini API key in API Setup to chat with your coach.")
             return
         }
 
         _isCoachThinking.value = true
         viewModelScope.launch {
-            val result = GeminiWorkoutService.askCoach(
-                apiKey = key,
-                modelName = apiKeyRepository.modelName.value,
-                plan = plan,
-                question = trimmed
-            )
+            val result = GeminiWorkoutService.askCoach(key, apiKeyRepository.modelName.value, plan, trimmed)
             _isCoachThinking.value = false
             val reply = result.getOrElse { err -> "Error: ${err.message ?: "Could not reach Gemini."}" }
             _coachMessages.value = _coachMessages.value + CoachMessage(isUser = false, text = reply)
         }
     }
 
-    // Weight & Rep Logging
     fun getLastLogs(exerciseName: String): List<SetLogEntry> = logRepository.getLastLogs(exerciseName)
 
     fun saveWorkoutLogs(logsByExercise: Map<String, List<SetLogEntry>>) {
         logRepository.saveSessionLogs(logsByExercise)
         _actionMessage.value = "Workout complete! Sets & weights saved."
+    }
+
+    // --- Diet Planner ---
+    fun generateDietWithGemini(onSuccess: () -> Unit) {
+        val key = apiKeyRepository.apiKey.value
+        if (key.isBlank()) {
+            _generationError.value = "No Gemini API key configured. Add your key in Setup or use Offline Mode."
+            return
+        }
+        _isGenerating.value = true
+        _generationError.value = null
+        viewModelScope.launch {
+            val result = GeminiNutritionService.generateDietPlan(key, apiKeyRepository.modelName.value, _dietInput.value)
+            _isGenerating.value = false
+            result.onSuccess { plan ->
+                nutritionRepository.saveDietPlan(plan)
+                onSuccess()
+            }.onFailure { err ->
+                _generationError.value = err.message ?: "Failed to generate diet plan."
+            }
+        }
+    }
+
+    fun generateDietOffline(onSuccess: () -> Unit) {
+        _generationError.value = null
+        val plan = DietCalculator.generateOfflineDietPlan(_dietInput.value)
+        nutritionRepository.saveDietPlan(plan)
+        onSuccess()
+    }
+
+    // --- Calorie Counter & Snap-a-Meal ---
+    fun analyzeMealPhoto(uri: Uri) {
+        val key = apiKeyRepository.apiKey.value
+        if (key.isBlank()) {
+            _mealAnalysisError.value = "Please set your Gemini API key in API Setup to analyze meal photos."
+            return
+        }
+        _isAnalyzingMeal.value = true
+        _mealAnalysisError.value = null
+        _analyzedMealPreview.value = null
+        val goalLabel = dietPlan.value?.goalLabel ?: _profileInput.value.primaryGoal.label
+
+        viewModelScope.launch {
+            val result = GeminiNutritionService.analyzeMealPhoto(
+                context = getApplication<Application>().applicationContext,
+                apiKey = key,
+                modelName = apiKeyRepository.modelName.value,
+                imageUri = uri,
+                userGoalLabel = goalLabel
+            )
+            _isAnalyzingMeal.value = false
+            result.onSuccess { entry ->
+                _analyzedMealPreview.value = entry
+            }.onFailure { err ->
+                _mealAnalysisError.value = err.message ?: "Could not analyze meal photo."
+            }
+        }
+    }
+
+    fun confirmAddAnalyzedMeal() {
+        val preview = _analyzedMealPreview.value ?: return
+        nutritionRepository.addMealLog(preview)
+        _analyzedMealPreview.value = null
+    }
+
+    fun dismissAnalyzedMeal() {
+        _analyzedMealPreview.value = null
+        _mealAnalysisError.value = null
+    }
+
+    fun addManualMeal(title: String, calories: Int, protein: Int, carbs: Int, fat: Int) {
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        nutritionRepository.addMealLog(
+            MealLogEntry(
+                dateKey = todayKey,
+                mealTitle = title.trim().ifBlank { "Manual Meal" },
+                calories = calories.coerceAtLeast(0),
+                proteinGrams = protein.coerceAtLeast(0),
+                carbsGrams = carbs.coerceAtLeast(0),
+                fatGrams = fat.coerceAtLeast(0)
+            )
+        )
+    }
+
+    fun deleteMealLog(id: String) {
+        nutritionRepository.deleteMealLog(id)
     }
 }
