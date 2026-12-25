@@ -22,7 +22,7 @@ Generate evidence-based training programs, snap meal photos for instant macros, 
 
 ## Quickstart — API Setup & Build
 
-### 1. Setup with Google Gemini API Key (In-App)
+### Setup with Google Gemini API Key (In-App)
 
 IronPulse connects directly to Google's Gemini REST API (`https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`). No backend deployment or code edits required.
 
@@ -34,6 +34,7 @@ IronPulse connects directly to Google's Gemini REST API (`https://generativelang
 6. Tap **Test Connection** to run a live verification check—wait for the green confirmation banner.
 7. Tap **Save**. Your key is stored locally via `ApiKeyRepository` and can be updated or cleared anytime.
 
+---
 
 ## Core Functionalities
 
