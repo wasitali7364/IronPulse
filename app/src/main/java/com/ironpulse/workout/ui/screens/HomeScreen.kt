@@ -34,6 +34,8 @@ fun HomeScreen(
     onSwitchUser: () -> Unit,
     onOpenApiSetup: () -> Unit,
     onOpenCalculator: () -> Unit,
+    onOpenProgress: () -> Unit,
+    onOpenRecipes: () -> Unit,
     onStartNewWorkout: () -> Unit,
     onOpenSavedList: () -> Unit,
     onOpenPlan: (WorkoutPlan) -> Unit
@@ -115,21 +117,12 @@ fun HomeScreen(
             }
         }
 
-        // Quick Tools Row
+        // Quick Tools Grid
         item {
-            Surface(color = IronColors.Graphite, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, IronColors.Hairline), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenCalculator)) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(color = IronColors.VoltMuted, shape = RoundedCornerShape(10.dp)) {
-                            Icon(Icons.Rounded.Calculate, contentDescription = null, tint = IronColors.VoltLime, modifier = Modifier.padding(10.dp).size(20.dp))
-                        }
-                        Column {
-                            Text("Warm-up & Plate Calculator", style = MaterialTheme.typography.titleMedium)
-                            Text("Ramp-up sets + plates per side", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = IronColors.SteelGray)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickToolCard(Icons.Rounded.ShowChart, "History, Weight & Progress", "Body weight chart, PRs & workout logs", onOpenProgress)
+                QuickToolCard(Icons.Rounded.MenuBook, "Healthy Recipe Generator", "Custom macro-matched recipes by goal", onOpenRecipes)
+                QuickToolCard(Icons.Rounded.Calculate, "Warm-up & Plate Calculator", "Ramp-up sets + plates per side", onOpenCalculator)
             }
         }
 
@@ -176,6 +169,35 @@ fun SavedPlanSummaryCard(plan: WorkoutPlan, onClick: () -> Unit) {
                 }
             }
             Icon(Icons.Rounded.ChevronRight, contentDescription = "Open", tint = IronColors.SteelGray)
+        }
+    }
+}
+
+
+@Composable
+private fun QuickToolCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = IronColors.Graphite,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, IronColors.Hairline),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                Surface(color = IronColors.VoltMuted, shape = RoundedCornerShape(10.dp)) {
+                    Icon(icon, contentDescription = null, tint = IronColors.VoltLime, modifier = Modifier.padding(10.dp).size(20.dp))
+                }
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = IronColors.SteelGray)
         }
     }
 }

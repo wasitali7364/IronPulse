@@ -26,6 +26,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val profileRepository = UserProfileRepository(application.applicationContext)
     private val logRepository = WorkoutLogRepository(application.applicationContext)
     private val nutritionRepository = NutritionRepository(application.applicationContext)
+    private val progressRepository = ProgressRepository(application.applicationContext)
 
     val users: StateFlow<List<AppUser>> = userAccountRepo.users
     val savedWorkouts: StateFlow<List<WorkoutPlan>> = repository.savedWorkouts
@@ -33,6 +34,10 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     val modelName: StateFlow<String> = apiKeyRepository.modelName
     val dietPlan: StateFlow<DietPlan?> = nutritionRepository.dietPlan
     val mealLogs: StateFlow<List<MealLogEntry>> = nutritionRepository.mealLogs
+    val savedRecipes: StateFlow<List<GeneratedRecipe>> = nutritionRepository.savedRecipes
+    val weightEntries: StateFlow<List<BodyWeightEntry>> = progressRepository.weightEntries
+    val workoutSessions: StateFlow<List<WorkoutSessionRecord>> = progressRepository.workoutSessions
+    val exercisePRs: StateFlow<List<ExercisePR>> = progressRepository.exercisePRs
 
     private val _activeUser = MutableStateFlow<AppUser?>(null)
     val activeUser: StateFlow<AppUser?> = _activeUser.asStateFlow()
@@ -89,6 +94,19 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val _foodSearchResults = MutableStateFlow<List<FoodSearchResult>>(emptyList())
     val foodSearchResults: StateFlow<List<FoodSearchResult>> = _foodSearchResults.asStateFlow()
 
+    // Recipe Generator state
+    private val _recipeInput = MutableStateFlow(RecipeRequestInput())
+    val recipeInput: StateFlow<RecipeRequestInput> = _recipeInput.asStateFlow()
+
+    private val _activeRecipe = MutableStateFlow<GeneratedRecipe?>(null)
+    val activeRecipe: StateFlow<GeneratedRecipe?> = _activeRecipe.asStateFlow()
+
+    private val _isGeneratingRecipe = MutableStateFlow(false)
+    val isGeneratingRecipe: StateFlow<Boolean> = _isGeneratingRecipe.asStateFlow()
+
+    private val _recipeError = MutableStateFlow<String?>(null)
+    val recipeError: StateFlow<String?> = _recipeError.asStateFlow()
+
     // --- Multi-User Management ---
     fun selectUser(user: AppUser) {
         _activeUser.value = user
@@ -96,6 +114,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         profileRepository.setActiveUser(user.id)
         logRepository.setActiveUser(user.id)
         nutritionRepository.setActiveUser(user.id)
+        progressRepository.setActiveUser(user.id)
 
         val loadedProfile = profileRepository.loadProfile()
         _profileInput.value = loadedProfile
@@ -110,6 +129,13 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _analyzedMealPreview.value = null
         _mealAnalysisError.value = null
         _foodSearchResults.value = emptyList()
+        _activeRecipe.value = null
+        _recipeError.value = null
+        val goalLabel = nutritionRepository.dietPlan.value?.goalLabel ?: loadedProfile.primaryGoal.label
+        _recipeInput.value = _recipeInput.value.copy(
+            dietGoalLabel = goalLabel,
+            dietType = nutritionRepository.dietPlan.value?.dietType ?: "Non-Vegetarian"
+        )
     }
 
     fun addUser(name: String): AppUser = userAccountRepo.addUser(name)
@@ -317,9 +343,10 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun getLastLogs(exerciseName: String): List<SetLogEntry> = logRepository.getLastLogs(exerciseName)
 
-    fun saveWorkoutLogs(logsByExercise: Map<String, List<SetLogEntry>>) {
+    fun saveWorkoutLogs(dayTitle: String, logsByExercise: Map<String, List<SetLogEntry>>) {
         logRepository.saveSessionLogs(logsByExercise)
-        _actionMessage.value = "Workout complete! Sets & weights saved."
+        progressRepository.recordWorkoutSession(dayTitle, logsByExercise)
+        _actionMessage.value = "Workout complete! Sets, volume & PRs saved."
     }
 
     // --- Diet Planner ---
@@ -374,6 +401,13 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearFoodSearchResults() {
         _foodSearchResults.value = emptyList()
+        _activeRecipe.value = null
+        _recipeError.value = null
+        val goalLabel = nutritionRepository.dietPlan.value?.goalLabel ?: loadedProfile.primaryGoal.label
+        _recipeInput.value = _recipeInput.value.copy(
+            dietGoalLabel = goalLabel,
+            dietType = nutritionRepository.dietPlan.value?.dietType ?: "Non-Vegetarian"
+        )
     }
 
     fun analyzeMealPhoto(uri: Uri, userDescription: String = "") {
@@ -416,16 +450,78 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _mealAnalysisError.value = null
     }
 
-    fun addManualMeal(title: String, calories: Int, protein: Int, carbs: Int, fat: Int) {
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    fun addManualMeal(title: String, calories: Int, protein: Int, carbs: Int, fat: Int, dateKey: String? = null) {
+        val key = dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         nutritionRepository.addMealLog(
             MealLogEntry(
-                dateKey = todayKey,
+                dateKey = key,
                 mealTitle = title.trim().ifBlank { "Manual Meal" },
                 calories = calories.coerceAtLeast(0),
                 proteinGrams = protein.coerceAtLeast(0),
                 carbsGrams = carbs.coerceAtLeast(0),
                 fatGrams = fat.coerceAtLeast(0)
+            )
+        )
+    }
+
+    // --- Body Weight & Progress ---
+    fun addBodyWeight(weightKg: Double, note: String = "") {
+        progressRepository.addBodyWeight(weightKg, note)
+    }
+
+    fun deleteBodyWeight(id: String) {
+        progressRepository.deleteBodyWeight(id)
+    }
+
+    // --- Healthy Recipe Generator ---
+    fun updateRecipeInput(transform: (RecipeRequestInput) -> RecipeRequestInput) {
+        _recipeInput.value = transform(_recipeInput.value)
+    }
+
+    fun generateRecipeWithGemini() {
+        val key = apiKeyRepository.apiKey.value
+        if (key.isBlank()) {
+            _recipeError.value = "No Gemini API key configured. Add your key in API Setup or use Offline Recipe."
+            return
+        }
+        _isGeneratingRecipe.value = true
+        _recipeError.value = null
+        viewModelScope.launch {
+            val result = GeminiNutritionService.generateRecipe(key, apiKeyRepository.modelName.value, _recipeInput.value)
+            _isGeneratingRecipe.value = false
+            result.onSuccess { recipe ->
+                _activeRecipe.value = recipe
+            }.onFailure { err ->
+                _recipeError.value = err.message ?: "Failed to generate recipe."
+            }
+        }
+    }
+
+    fun generateRecipeOffline() {
+        _recipeError.value = null
+        _activeRecipe.value = GeminiNutritionService.generateOfflineRecipe(_recipeInput.value)
+    }
+
+    fun saveRecipe(recipe: GeneratedRecipe) {
+        nutritionRepository.saveRecipe(recipe)
+    }
+
+    fun deleteRecipe(id: String) {
+        nutritionRepository.deleteRecipe(id)
+    }
+
+    fun logRecipeToCalories(recipe: GeneratedRecipe) {
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        nutritionRepository.addMealLog(
+            MealLogEntry(
+                dateKey = todayKey,
+                mealTitle = recipe.title,
+                calories = recipe.caloriesPerServing,
+                proteinGrams = recipe.proteinGrams,
+                carbsGrams = recipe.carbsGrams,
+                fatGrams = recipe.fatGrams,
+                fiberGrams = recipe.fiberGrams,
+                coachNote = recipe.whyItFitsGoal
             )
         )
     }

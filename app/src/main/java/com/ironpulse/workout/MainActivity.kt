@@ -56,6 +56,14 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
     val mealAnalysisError by vm.mealAnalysisError.collectAsState()
     val isSearchingFood by vm.isSearchingFood.collectAsState()
     val foodSearchResults by vm.foodSearchResults.collectAsState()
+    val weightEntries by vm.weightEntries.collectAsState()
+    val workoutSessions by vm.workoutSessions.collectAsState()
+    val exercisePRs by vm.exercisePRs.collectAsState()
+    val recipeInput by vm.recipeInput.collectAsState()
+    val activeRecipe by vm.activeRecipe.collectAsState()
+    val savedRecipes by vm.savedRecipes.collectAsState()
+    val isGeneratingRecipe by vm.isGeneratingRecipe.collectAsState()
+    val recipeError by vm.recipeError.collectAsState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -143,6 +151,8 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     },
                     onOpenApiSetup = { navController.navigate("api_setup") },
                     onOpenCalculator = { navController.navigate("calculator") },
+                    onOpenProgress = { navController.navigate("progress") },
+                    onOpenRecipes = { navController.navigate("recipes") },
                     onStartNewWorkout = { navController.navigate("questionnaire") },
                     onOpenSavedList = { navController.navigate("saved") },
                     onOpenPlan = { plan ->
@@ -158,7 +168,8 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     onStartDietQuestionnaire = {
                         vm.clearGenerationError()
                         navController.navigate("diet_questionnaire")
-                    }
+                    },
+                    onOpenRecipes = { navController.navigate("recipes") }
                 )
             }
             composable("diet_questionnaire") {
@@ -195,7 +206,8 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     onAnalyzePhoto = { uri, note -> vm.analyzeMealPhoto(uri, note) },
                     onConfirmAnalyzedMeal = { vm.confirmAddAnalyzedMeal() },
                     onDismissAnalyzedMeal = { vm.dismissAnalyzedMeal() },
-                    onAddManualMeal = { t, c, p, cb, f -> vm.addManualMeal(t, c, p, cb, f) },
+                    onAddManualMeal = { t, c, p, cb, f, dateKey -> vm.addManualMeal(t, c, p, cb, f, dateKey) },
+                    onOpenProgress = { navController.navigate("progress") },
                     onDeleteMeal = { id -> vm.deleteMealLog(id) }
                 )
             }
@@ -214,6 +226,35 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
             composable("calculator") {
                 CalculatorScreen(onBack = { navController.popBackStack() })
             }
+            composable("progress") {
+                ProgressScreen(
+                    userName = activeUser?.name ?: "Athlete",
+                    weightEntries = weightEntries,
+                    workoutSessions = workoutSessions,
+                    exercisePRs = exercisePRs,
+                    mealLogs = mealLogs,
+                    onAddWeight = { w, n -> vm.addBodyWeight(w, n) },
+                    onDeleteWeight = { id -> vm.deleteBodyWeight(id) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable("recipes") {
+                RecipeGeneratorScreen(
+                    input = recipeInput,
+                    activeRecipe = activeRecipe,
+                    savedRecipes = savedRecipes,
+                    isGenerating = isGeneratingRecipe,
+                    errorMessage = recipeError,
+                    onUpdateInput = { transform -> vm.updateRecipeInput(transform) },
+                    onGenerateWithGemini = { vm.generateRecipeWithGemini() },
+                    onGenerateOffline = { vm.generateRecipeOffline() },
+                    onSaveRecipe = { r -> vm.saveRecipe(r) },
+                    onDeleteRecipe = { id -> vm.deleteRecipe(id) },
+                    onLogRecipeToCalories = { r -> vm.logRecipeToCalories(r) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
             composable("questionnaire") {
                 QuestionnaireScreen(
                     input = profileInput,
@@ -279,8 +320,10 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                         getLastLogs = { name -> vm.getLastLogs(name) },
                         onSwapExercise = { exIdx -> vm.swapExercise(activeDayIndex, exIdx) },
                         onOpenCalculator = { navController.navigate("calculator") },
+                    onOpenProgress = { navController.navigate("progress") },
+                    onOpenRecipes = { navController.navigate("recipes") },
                         onFinishWorkout = { logs ->
-                            vm.saveWorkoutLogs(logs)
+                            vm.saveWorkoutLogs(day.title, logs)
                             navController.popBackStack()
                         },
                         onBack = { navController.popBackStack() }
