@@ -401,13 +401,6 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearFoodSearchResults() {
         _foodSearchResults.value = emptyList()
-        _activeRecipe.value = null
-        _recipeError.value = null
-        val goalLabel = nutritionRepository.dietPlan.value?.goalLabel ?: loadedProfile.primaryGoal.label
-        _recipeInput.value = _recipeInput.value.copy(
-            dietGoalLabel = goalLabel,
-            dietType = nutritionRepository.dietPlan.value?.dietType ?: "Non-Vegetarian"
-        )
     }
 
     fun analyzeMealPhoto(uri: Uri, userDescription: String = "") {
