@@ -1,26 +1,12 @@
-&lt;div align=&quot;center&quot;&gt;
+# IronPulse
 
-&lt;h1&gt;IronPulse&lt;/h1&gt;
+**The all-in-one AI workout, nutrition, and progress tracker for Android.**
 
-&lt;p&gt;&lt;strong&gt;The all-in-one AI workout, nutrition, and progress tracker for Android.&lt;/strong&gt;&lt;/p&gt;
+Generate evidence-based training programs, snap meal photos for instant macros, build custom healthy recipes, and track every PR — powered by Google Gemini with full offline fallbacks.
 
-&lt;p&gt;Generate evidence-based training programs, snap meal photos for instant macros, build custom healthy recipes, and track every PR — powered by Google Gemini with full offline fallbacks.&lt;/p&gt;
+    
 
-&lt;p&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Version-2.2-C8FF00?style=for-the-badge&amp;labelColor=0D0F12&quot; alt=&quot;Version 2.2&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=for-the-badge&amp;logo=kotlin&amp;logoColor=white&amp;labelColor=0D0F12&quot; alt=&quot;Kotlin 2.0.20&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&amp;logo=jetpackcompose&amp;logoColor=white&amp;labelColor=0D0F12&quot; alt=&quot;Jetpack Compose&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/AI-Gemini%202.5%20Flash-8E75B2?style=for-the-badge&amp;logo=googlegemini&amp;logoColor=white&amp;labelColor=0D0F12&quot; alt=&quot;Gemini 2.5 Flash&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;labelColor=0D0F12&quot; alt=&quot;Android 8.0+&quot; /&gt;
-&lt;/p&gt;
-
-&lt;p&gt;
-  &lt;a href=&quot;https://aistudio.google.com/apikey&quot;&gt;Get Gemini API Key&lt;/a&gt; ·
-  &lt;a href=&quot;https://ai.google.dev/gemini-api/docs&quot;&gt;Gemini API Docs&lt;/a&gt; ·
-  &lt;code&gt;com.ironpulse.workout&lt;/code&gt;
-&lt;/p&gt;
-
-&lt;/div&gt;
+[Get Gemini API Key](https://www.google.com/search?q=https%3A%2F%2Faistudio.google.com%2Fapikey) · [Gemini API Docs](https://www.google.com/search?q=https%3A%2F%2Fai.google.dev%2Fgemini-api%2Fdocs) · `com.ironpulse.workout`
 
 ---
 
@@ -36,10 +22,7 @@
 
 ## Quickstart — API Setup & Build
 
-&lt;details open&gt;
-&lt;summary&gt;&lt;strong&gt;1. Setup with Google Gemini API Key (In-App)&lt;/strong&gt; — Default model: &lt;code&gt;gemini-2.5-flash&lt;/code&gt;&lt;/summary&gt;
-
-&lt;br /&gt;
+### 1. Setup with Google Gemini API Key (In-App)
 
 IronPulse connects directly to Google's Gemini REST API (`https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`). No backend deployment or code edits required.
 
@@ -51,12 +34,7 @@ IronPulse connects directly to Google's Gemini REST API (`https://generativelang
 6. Tap **Test Connection** to run a live verification check—wait for the green confirmation banner.
 7. Tap **Save**. Your key is stored locally via `ApiKeyRepository` and can be updated or cleared anytime.
 
-&lt;/details&gt;
-
-&lt;details&gt;
-&lt;summary&gt;&lt;strong&gt;2. Build &amp; Install from Your Phone via GitHub Actions&lt;/strong&gt; — No PC required&lt;/summary&gt;
-
-&lt;br /&gt;
+### 2. Build & Install from Your Phone via GitHub Actions
 
 The repository includes `.github/workflows/build-apk.yml` to compile a signed APK automatically on `ubuntu-latest` (`JDK 17` + `Gradle 8.9`).
 
@@ -64,40 +42,18 @@ The repository includes `.github/workflows/build-apk.yml` to compile a signed AP
 2. Push to `main` or `master`—or open the **Actions** tab and trigger **Build Debug APK** manually via **Run workflow**.
 3. Wait ~1–2 minutes for the build to complete, open the run, and download the **`IronPulse-Debug-APK`** artifact.
 4. Unzip on your Android phone and tap `app-debug.apk` to install.
-5. **Updating from an older version?** Do **not** uninstall IronPulse—simply install the new APK directly over the existing app to keep all saved profiles, plans, logs, and your API key.
 
-&lt;/details&gt;
+> **Updating from an older version?** Do **not** uninstall IronPulse—simply install the new APK directly over the existing app to keep all saved profiles, plans, logs, and your API key.
 
-&lt;details&gt;
-&lt;summary&gt;&lt;strong&gt;3. Build Locally in Android Studio&lt;/strong&gt; — JDK 17 · Android SDK 35&lt;/summary&gt;
+### 3. Build Locally in Android Studio
 
-&lt;br /&gt;
+Open `IronPulseGeminiApp` in **Android Studio** (Ladybug or newer) with **JDK 17** and **Android SDK 35**, or run from the terminal:
 
 ```bash
-# Open IronPulseGeminiApp in Android Studio (Ladybug or newer) and sync Gradle,
-# or build directly from the terminal:
 ./gradlew assembleDebug
 ```
 
-The signed APK is generated at:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-&lt;/details&gt;
-
-&lt;details&gt;
-&lt;summary&gt;&lt;strong&gt;4. Troubleshooting &amp; Pro Tips&lt;/strong&gt; — API errors, Snap-a-Meal accuracy &amp; APK updates&lt;/summary&gt;
-
-&lt;br /&gt;
-
-- **API Test Fails (400 / 403 / 404):** Check for accidental spaces when pasting the key, confirm the key is active in Google AI Studio, and verify the model name is set to `gemini-2.5-flash`.
-- **Sharper Snap-a-Meal Estimates:** After taking or picking a meal photo, add a quick optional note (e.g., *"200g grilled chicken breast and 1 cup cooked rice"*) to anchor portion sizes—or skip the note for instant one-tap analysis.
-- **"App Not Installed" Error on Update:** Make sure the new APK is signed with the same `app/ironpulse.keystore` and has a `versionCode` greater than or equal to the version installed on your phone.
-- **No Internet at the Gym:** Active Workout Mode, Rest Timer, Plate Calculator, Manual Calorie Logging, Progress Trends, and Offline Workout/Diet/Recipe generators all work without an internet connection.
-
-&lt;/details&gt;
+The signed APK is output to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ---
 
@@ -183,6 +139,15 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ---
 
+## Troubleshooting
+
+- **API Test Fails (400 / 403 / 404):** Check for accidental spaces when pasting the key, confirm the key is active in Google AI Studio, and verify the model name is set to `gemini-2.5-flash`.
+- **Sharper Snap-a-Meal Estimates:** After taking or picking a meal photo, add a quick optional note (e.g., *"200g grilled chicken breast and 1 cup cooked rice"*) to anchor portion sizes—or skip the note for instant one-tap analysis.
+- **"App Not Installed" Error on Update:** Make sure the new APK is signed with the same `app/ironpulse.keystore` and has a `versionCode` greater than or equal to the version installed on your phone.
+- **No Internet at the Gym:** Active Workout Mode, Rest Timer, Plate Calculator, Manual Calorie Logging, Progress Trends, and Offline Workout/Diet/Recipe generators all work without an internet connection.
+
+---
+
 ## Resources
 
 - **API Keys:** [Google AI Studio — Get a Gemini API Key](https://www.google.com/search?q=https%3A%2F%2Faistudio.google.com%2Fapikey)
@@ -190,6 +155,4 @@ app/build/outputs/apk/debug/app-debug.apk
 - **CI Workflow:** `.github/workflows/build-apk.yml`
 - **Application ID:** `com.ironpulse.workout` (`versionCode = 4`, `versionName = "2.2"`)
 
----
-
-&lt;p align=&quot;center&quot;&gt;Built with ❤️ for serious training and effortless nutrition tracking.&lt;/p&gt;
+*Built with ❤️ for serious training and effortless nutrition tracking.*
