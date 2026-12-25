@@ -82,6 +82,13 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val _mealAnalysisError = MutableStateFlow<String?>(null)
     val mealAnalysisError: StateFlow<String?> = _mealAnalysisError.asStateFlow()
 
+    // Food Search state
+    private val _isSearchingFood = MutableStateFlow(false)
+    val isSearchingFood: StateFlow<Boolean> = _isSearchingFood.asStateFlow()
+
+    private val _foodSearchResults = MutableStateFlow<List<FoodSearchResult>>(emptyList())
+    val foodSearchResults: StateFlow<List<FoodSearchResult>> = _foodSearchResults.asStateFlow()
+
     // --- Multi-User Management ---
     fun selectUser(user: AppUser) {
         _activeUser.value = user
@@ -102,6 +109,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         _coachMessages.value = emptyList()
         _analyzedMealPreview.value = null
         _mealAnalysisError.value = null
+        _foodSearchResults.value = emptyList()
     }
 
     fun addUser(name: String): AppUser = userAccountRepo.addUser(name)
@@ -342,8 +350,33 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         onSuccess()
     }
 
-    // --- Calorie Counter & Snap-a-Meal ---
-    fun analyzeMealPhoto(uri: Uri) {
+    // --- Calorie Counter, Food Search & Snap-a-Meal ---
+    fun searchFoods(query: String) {
+        val q = query.trim()
+        if (q.isBlank()) return
+        val key = apiKeyRepository.apiKey.value
+        if (key.isBlank()) {
+            _mealAnalysisError.value = "Please set your Gemini API key in API Setup to search foods."
+            return
+        }
+        _isSearchingFood.value = true
+        _mealAnalysisError.value = null
+        viewModelScope.launch {
+            val result = GeminiNutritionService.searchFoods(key, apiKeyRepository.modelName.value, q)
+            _isSearchingFood.value = false
+            result.onSuccess { list ->
+                _foodSearchResults.value = list
+            }.onFailure { err ->
+                _mealAnalysisError.value = err.message ?: "Food search failed."
+            }
+        }
+    }
+
+    fun clearFoodSearchResults() {
+        _foodSearchResults.value = emptyList()
+    }
+
+    fun analyzeMealPhoto(uri: Uri, userDescription: String = "") {
         val key = apiKeyRepository.apiKey.value
         if (key.isBlank()) {
             _mealAnalysisError.value = "Please set your Gemini API key in API Setup to analyze meal photos."
@@ -360,7 +393,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 apiKey = key,
                 modelName = apiKeyRepository.modelName.value,
                 imageUri = uri,
-                userGoalLabel = goalLabel
+                userGoalLabel = goalLabel,
+                userDescription = userDescription
             )
             _isAnalyzingMeal.value = false
             result.onSuccess { entry ->

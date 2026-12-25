@@ -100,20 +100,77 @@ Return ONLY valid JSON matching this exact schema:
         }
     }
 
+    suspend fun searchFoods(
+        apiKey: String,
+        modelName: String,
+        query: String
+    ): Result<List<FoodSearchResult>> = withContext(Dispatchers.IO) {
+        try {
+            val prompt = """
+You are a nutrition database assistant. The user searched for: "$query".
+Return 5 common, relatable food matches (including Indian and standard preparations if applicable) with accurate nutritional values for a clear base serving (prefer 100g or 1 standard piece/bowl with its gram weight).
+
+Return ONLY valid JSON:
+{
+  "results": [
+    {
+      "name": "Paneer Bhurji (Home-style)",
+      "baseServingLabel": "100g",
+      "baseGrams": 100,
+      "calories": 215,
+      "proteinGrams": 14,
+      "carbsGrams": 5,
+      "fatGrams": 15,
+      "fiberGrams": 1
+    }
+  ]
+}
+""".trimIndent()
+
+            val jsonText = postGemini(apiKey, modelName, prompt, null).getOrThrow()
+            val obj = JSONObject(jsonText)
+            val arr = obj.optJSONArray("results") ?: JSONArray()
+            val list = (0 until arr.length()).map { i ->
+                val it = arr.getJSONObject(i)
+                FoodSearchResult(
+                    name = it.optString("name", query),
+                    baseServingLabel = it.optString("baseServingLabel", "100g"),
+                    baseGrams = it.optInt("baseGrams", 100).coerceAtLeast(1),
+                    calories = it.optInt("calories", 0),
+                    proteinGrams = it.optInt("proteinGrams", 0),
+                    carbsGrams = it.optInt("carbsGrams", 0),
+                    fatGrams = it.optInt("fatGrams", 0),
+                    fiberGrams = it.optInt("fiberGrams", 0)
+                )
+            }
+            Result.success(list)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun analyzeMealPhoto(
         context: Context,
         apiKey: String,
         modelName: String,
         imageUri: Uri,
-        userGoalLabel: String
+        userGoalLabel: String,
+        userDescription: String = ""
     ): Result<MealLogEntry> = withContext(Dispatchers.IO) {
         try {
             val base64Jpeg = compressUriToBase64(context, imageUri)
                 ?: return@withContext Result.failure(IllegalArgumentException("Could not read selected image."))
 
+            val extraContext = if (userDescription.isNotBlank()) {
+                "User's description & portion note (trust these portion/ingredient clues carefully): "$userDescription"."
+            } else {
+                "No extra text note provided; estimate portions visually from the photo."
+            }
+
             val prompt = """
 You are a sports nutritionist analyzing a meal photo. Identify every visible food item, estimate realistic portion sizes, and provide a detailed nutrient breakdown.
 User's fitness goal: $userGoalLabel.
+$extraContext
 
 Return ONLY valid JSON matching this exact schema:
 {
