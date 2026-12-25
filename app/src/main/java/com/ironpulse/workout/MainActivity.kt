@@ -320,8 +320,6 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                         getLastLogs = { name -> vm.getLastLogs(name) },
                         onSwapExercise = { exIdx -> vm.swapExercise(activeDayIndex, exIdx) },
                         onOpenCalculator = { navController.navigate("calculator") },
-                    onOpenProgress = { navController.navigate("progress") },
-                    onOpenRecipes = { navController.navigate("recipes") },
                         onFinishWorkout = { logs ->
                             vm.saveWorkoutLogs(day.title, logs)
                             navController.popBackStack()
