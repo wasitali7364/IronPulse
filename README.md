@@ -34,28 +34,6 @@ IronPulse connects directly to Google's Gemini REST API (`https://generativelang
 6. Tap **Test Connection** to run a live verification check—wait for the green confirmation banner.
 7. Tap **Save**. Your key is stored locally via `ApiKeyRepository` and can be updated or cleared anytime.
 
-### 2. Build & Install from Your Phone via GitHub Actions
-
-The repository includes `.github/workflows/build-apk.yml` to compile a signed APK automatically on `ubuntu-latest` (`JDK 17` + `Gradle 8.9`).
-
-1. Upload the contents of `IronPulseGeminiApp/` to a GitHub repository so `build.gradle.kts`, `app/`, and `.github/workflows/build-apk.yml` are at the repository root.
-2. Push to `main` or `master`—or open the **Actions** tab and trigger **Build Debug APK** manually via **Run workflow**.
-3. Wait ~1–2 minutes for the build to complete, open the run, and download the **`IronPulse-Debug-APK`** artifact.
-4. Unzip on your Android phone and tap `app-debug.apk` to install.
-
-> **Updating from an older version?** Do **not** uninstall IronPulse—simply install the new APK directly over the existing app to keep all saved profiles, plans, logs, and your API key.
-
-### 3. Build Locally in Android Studio
-
-Open `IronPulseGeminiApp` in **Android Studio** (Ladybug or newer) with **JDK 17** and **Android SDK 35**, or run from the terminal:
-
-```bash
-./gradlew assembleDebug
-```
-
-The signed APK is output to `app/build/outputs/apk/debug/app-debug.apk`.
-
----
 
 ## Core Functionalities
 
