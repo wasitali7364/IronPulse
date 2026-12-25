@@ -54,6 +54,8 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
     val isAnalyzingMeal by vm.isAnalyzingMeal.collectAsState()
     val analyzedPreview by vm.analyzedMealPreview.collectAsState()
     val mealAnalysisError by vm.mealAnalysisError.collectAsState()
+    val isSearchingFood by vm.isSearchingFood.collectAsState()
+    val foodSearchResults by vm.foodSearchResults.collectAsState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -186,7 +188,11 @@ fun IronPulseApp(vm: WorkoutViewModel = viewModel()) {
                     isAnalyzingMeal = isAnalyzingMeal,
                     analyzedPreview = analyzedPreview,
                     analysisError = mealAnalysisError,
-                    onAnalyzePhoto = { uri -> vm.analyzeMealPhoto(uri) },
+                    isSearchingFood = isSearchingFood,
+                    foodSearchResults = foodSearchResults,
+                    onSearchFood = { q -> vm.searchFoods(q) },
+                    onClearFoodSearch = { vm.clearFoodSearchResults() },
+                    onAnalyzePhoto = { uri, note -> vm.analyzeMealPhoto(uri, note) },
                     onConfirmAnalyzedMeal = { vm.confirmAddAnalyzedMeal() },
                     onDismissAnalyzedMeal = { vm.dismissAnalyzedMeal() },
                     onAddManualMeal = { t, c, p, cb, f -> vm.addManualMeal(t, c, p, cb, f) },

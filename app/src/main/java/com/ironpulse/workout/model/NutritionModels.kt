@@ -99,3 +99,16 @@ data class MealLogEntry(
     val coachNote: String = "",
     val items: List<FoodBreakdownItem> = emptyList()
 )
+
+
+data class FoodSearchResult(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val baseServingLabel: String,
+    val baseGrams: Int,
+    val calories: Int,
+    val proteinGrams: Int,
+    val carbsGrams: Int,
+    val fatGrams: Int,
+    val fiberGrams: Int = 0
+)
