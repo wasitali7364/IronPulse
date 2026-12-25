@@ -162,7 +162,7 @@ Return ONLY valid JSON:
                 ?: return@withContext Result.failure(IllegalArgumentException("Could not read selected image."))
 
             val extraContext = if (userDescription.isNotBlank()) {
-                "User's description & portion note (trust these portion/ingredient clues carefully): "$userDescription"."
+                "User's description & portion note (trust these portion/ingredient clues carefully): $userDescription."
             } else {
                 "No extra text note provided; estimate portions visually from the photo."
             }
