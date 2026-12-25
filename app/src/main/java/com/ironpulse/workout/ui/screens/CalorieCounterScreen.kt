@@ -30,6 +30,7 @@ import com.ironpulse.workout.model.MealLogEntry
 import com.ironpulse.workout.ui.theme.IronColors
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -49,12 +50,27 @@ fun CalorieCounterScreen(
     onAnalyzePhoto: (Uri, String) -> Unit,
     onConfirmAnalyzedMeal: () -> Unit,
     onDismissAnalyzedMeal: () -> Unit,
-    onAddManualMeal: (String, Int, Int, Int, Int) -> Unit,
+    onAddManualMeal: (String, Int, Int, Int, Int, String) -> Unit,
+    onOpenProgress: () -> Unit,
     onDeleteMeal: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val todayMeals = remember(mealLogs, todayKey) { mealLogs.filter { it.dateKey == todayKey } }
+    var dayOffset by remember { mutableIntStateOf(0) }
+    val selectedDateKey = remember(dayOffset) {
+        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, dayOffset) }
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+    }
+    val selectedDateLabel = remember(dayOffset) {
+        when (dayOffset) {
+            0 -> "Today"
+            -1 -> "Yesterday"
+            else -> {
+                val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, dayOffset) }
+                SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(cal.time)
+            }
+        }
+    }
+    val todayMeals = remember(mealLogs, selectedDateKey) { mealLogs.filter { it.dateKey == selectedDateKey } }
 
     val targetCal = dietPlan?.targets?.targetCalories ?: 2200
     val targetPro = dietPlan?.targets?.proteinGrams ?: 140
@@ -221,7 +237,7 @@ fun CalorieCounterScreen(
                     val c = carb.toIntOrNull() ?: 0
                     val f = fat.toIntOrNull() ?: 0
                     val k = cal.toIntOrNull() ?: (p * 4 + c * 4 + f * 9)
-                    onAddManualMeal(title, k, p, c, f)
+                    onAddManualMeal(title, k, p, c, f, selectedDateKey)
                     showManualDialog = false
                 }) { Text("Add", color = IronColors.VoltLime) }
             },
@@ -286,7 +302,7 @@ fun CalorieCounterScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onAddManualMeal("${food.name} (${grams.roundToInt()}g)", scaledCal, scaledPro, scaledCarb, scaledFat)
+                    onAddManualMeal("${food.name} (${grams.roundToInt()}g)", scaledCal, scaledPro, scaledCarb, scaledFat, selectedDateKey)
                     selectedFoodForPortion = null
                 }) { Text("Add to Log", color = IronColors.VoltLime) }
             },
@@ -303,8 +319,34 @@ fun CalorieCounterScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text("CALORIE COUNTER • ${userName.uppercase()}", style = MaterialTheme.typography.labelLarge, color = IronColors.VoltLime)
-                Text("Today's Nutrition", style = MaterialTheme.typography.headlineMedium)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("CALORIE COUNTER • ${userName.uppercase()}", style = MaterialTheme.typography.labelLarge, color = IronColors.VoltLime)
+                        Text("$selectedDateLabel's Nutrition", style = MaterialTheme.typography.headlineMedium)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenProgress,
+                        border = BorderStroke(1.dp, IronColors.VoltLime),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Rounded.ShowChart, null, tint = IronColors.VoltLime, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Trends", color = IronColors.VoltLime)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(color = IronColors.Graphite, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, IronColors.Hairline), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { dayOffset -= 1 }) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous day", tint = IronColors.CrispWhite)
+                        }
+                        Text("$selectedDateLabel ($selectedDateKey)", style = MaterialTheme.typography.titleMedium, color = IronColors.VoltLime)
+                        IconButton(enabled = dayOffset < 0, onClick = { dayOffset += 1 }) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "Next day", tint = if (dayOffset < 0) IronColors.CrispWhite else IronColors.Hairline)
+                        }
+                    }
+                }
             }
 
             // 4) Fixed Daily Calories & Macros Summary Card (2-line macro layout so Protein & Carbs never clip!)
@@ -511,7 +553,7 @@ fun CalorieCounterScreen(
             }
 
             item {
-                Text("TODAY'S LOGGED MEALS (${todayMeals.size})", style = MaterialTheme.typography.labelLarge, color = IronColors.SteelGray)
+                Text("LOGGED MEALS (${todayMeals.size})", style = MaterialTheme.typography.labelLarge, color = IronColors.SteelGray)
             }
 
             if (todayMeals.isEmpty()) {

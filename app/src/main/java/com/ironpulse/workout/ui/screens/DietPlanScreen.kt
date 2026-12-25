@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -22,7 +23,8 @@ import com.ironpulse.workout.ui.theme.IronColors
 fun DietPlanScreen(
     userName: String,
     dietPlan: DietPlan?,
-    onStartDietQuestionnaire: () -> Unit
+    onStartDietQuestionnaire: () -> Unit,
+    onOpenRecipes: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(IronColors.Obsidian).padding(horizontal = 20.dp),
@@ -48,6 +50,19 @@ fun DietPlanScreen(
                         Text("Rebuild", color = IronColors.VoltLime)
                     }
                 }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = onOpenRecipes,
+                border = BorderStroke(1.dp, IronColors.VoltLime),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = IronColors.VoltLime, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("HEALTHY RECIPE GENERATOR", color = IronColors.VoltLime, style = MaterialTheme.typography.labelLarge)
             }
         }
 

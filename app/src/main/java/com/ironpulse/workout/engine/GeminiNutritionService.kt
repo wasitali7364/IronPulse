@@ -322,4 +322,97 @@ Return ONLY valid JSON matching this exact schema:
 
         return Result.success(text)
     }
+
+    suspend fun generateRecipe(
+        apiKey: String,
+        modelName: String,
+        req: RecipeRequestInput
+    ): Result<GeneratedRecipe> = withContext(Dispatchers.IO) {
+        try {
+            val prompt = """
+You are a sports nutritionist and healthy chef. Create ONE practical, delicious, macro-accurate healthy recipe tailored to these exact requirements:
+- Meal Type: ${req.mealType}
+- Diet Goal: ${req.dietGoalLabel}
+- Diet Type: ${req.dietType}
+- Cuisine Style: ${req.cuisine}
+- Max Cooking Time: ${req.maxCookMinutes} minutes
+- Target Per Serving: ~${req.targetCalories} kcal, ~${req.targetProteinGrams}g protein
+- Servings: ${req.servings}
+- Ingredients to Include (if given): ${req.availableIngredients.ifBlank { "Chef's choice (common healthy staples)" }}
+- Ingredients to Avoid / Allergies: ${req.avoidIngredients.ifBlank { "None" }}
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "title": "Appetizing Recipe Name",
+  "prepTime": "20 mins",
+  "servings": ${req.servings},
+  "caloriesPerServing": ${req.targetCalories},
+  "proteinGrams": ${req.targetProteinGrams},
+  "carbsGrams": 40,
+  "fatGrams": 12,
+  "fiberGrams": 7,
+  "whyItFitsGoal": "1-2 sentences explaining why this recipe supports their ${req.dietGoalLabel} goal.",
+  "ingredients": ["150g paneer or chicken breast", "1 tsp olive oil"],
+  "steps": ["Step 1...", "Step 2..."],
+  "chefTips": ["Tip 1", "Tip 2"]
+}
+""".trimIndent()
+
+            val jsonText = postGemini(apiKey, modelName, prompt, null).getOrThrow()
+            val obj = JSONObject(jsonText)
+            fun JSONArray?.toList(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }.filter { it.isNotBlank() }
+
+            Result.success(
+                GeneratedRecipe(
+                    title = obj.optString("title", "High-Protein ${req.mealType}"),
+                    prepTime = obj.optString("prepTime", "${req.maxCookMinutes} mins"),
+                    servings = obj.optInt("servings", req.servings),
+                    caloriesPerServing = obj.optInt("caloriesPerServing", req.targetCalories),
+                    proteinGrams = obj.optInt("proteinGrams", req.targetProteinGrams),
+                    carbsGrams = obj.optInt("carbsGrams", 35),
+                    fatGrams = obj.optInt("fatGrams", 12),
+                    fiberGrams = obj.optInt("fiberGrams", 6),
+                    whyItFitsGoal = obj.optString("whyItFitsGoal", "Balanced high-protein meal aligned with your ${req.dietGoalLabel} goal."),
+                    ingredients = obj.optJSONArray("ingredients").toList(),
+                    steps = obj.optJSONArray("steps").toList(),
+                    chefTips = obj.optJSONArray("chefTips").toList()
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun generateOfflineRecipe(req: RecipeRequestInput): GeneratedRecipe {
+        val isVeg = req.dietType.contains("Veg", ignoreCase = true) && !req.dietType.contains("Non-Veg", ignoreCase = true)
+        val proteinItem = if (isVeg) "150g low-fat paneer or tofu, cubed" else "160g chicken breast, diced"
+        return GeneratedRecipe(
+            title = if (isVeg) "High-Protein Spiced Paneer & Veggie Bowl" else "High-Protein Garlic Herb Chicken & Rice Bowl",
+            prepTime = "${req.maxCookMinutes} mins",
+            servings = req.servings,
+            caloriesPerServing = req.targetCalories,
+            proteinGrams = req.targetProteinGrams,
+            carbsGrams = ((req.targetCalories - req.targetProteinGrams * 4 - 108) / 4).coerceAtLeast(20),
+            fatGrams = 12,
+            fiberGrams = 7,
+            whyItFitsGoal = "High protein-to-calorie ratio keeps you full while supporting ${req.dietGoalLabel}.",
+            ingredients = listOf(
+                proteinItem,
+                "1 cup cooked brown rice or 2 whole-wheat rotis",
+                "1 cup chopped spinach, bell peppers & onion",
+                "1 tsp olive oil or ghee",
+                "Garlic, ginger, turmeric, cumin, black pepper & lemon juice"
+            ),
+            steps = listOf(
+                "Heat 1 tsp oil in a non-stick pan over medium heat and saute garlic, ginger, and onions for 2 minutes.",
+                "Add the protein and spices; cook 6–8 minutes until lightly browned and cooked through.",
+                "Toss in chopped vegetables and saute 3 minutes until tender-crisp.",
+                "Serve hot over cooked rice or alongside rotis with fresh lemon juice."
+            ),
+            chefTips = listOf(
+                "Measure oil with a teaspoon to keep calories accurate.",
+                "Double the batch to meal-prep tomorrow's lunch in the same time."
+            )
+        )
+    }
 }

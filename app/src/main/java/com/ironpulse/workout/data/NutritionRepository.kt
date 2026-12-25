@@ -19,15 +19,20 @@ class NutritionRepository(private val context: Context) {
     private val _mealLogs = MutableStateFlow<List<MealLogEntry>>(emptyList())
     val mealLogs: StateFlow<List<MealLogEntry>> = _mealLogs.asStateFlow()
 
+    private val _savedRecipes = MutableStateFlow<List<GeneratedRecipe>>(emptyList())
+    val savedRecipes: StateFlow<List<GeneratedRecipe>> = _savedRecipes.asStateFlow()
+
     fun setActiveUser(userId: String) {
         currentUserId = userId
         _dietPlan.value = loadDietPlan()
         _mealLogs.value = loadMealLogs()
+        _savedRecipes.value = loadSavedRecipes()
     }
 
     private fun userDir(): File = File(context.filesDir, "users/$currentUserId").apply { mkdirs() }
     private fun dietFile(): File = File(userDir(), "diet_plan.json")
     private fun mealsFile(): File = File(userDir(), "meal_logs.json")
+    private fun recipesFile(): File = File(userDir(), "saved_recipes.json")
 
     fun saveDietPlan(plan: DietPlan) {
         _dietPlan.value = plan
@@ -193,6 +198,72 @@ class NutritionRepository(private val context: Context) {
                     micronutrients = m.optString("micronutrients"),
                     coachNote = m.optString("coachNote"),
                     items = items
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveRecipe(recipe: GeneratedRecipe) {
+        val current = _savedRecipes.value.filterNot { it.id == recipe.id }
+        val updated = listOf(recipe) + current
+        _savedRecipes.value = updated
+        persistRecipes(updated)
+    }
+
+    fun deleteRecipe(id: String) {
+        val updated = _savedRecipes.value.filterNot { it.id == id }
+        _savedRecipes.value = updated
+        persistRecipes(updated)
+    }
+
+    private fun persistRecipes(list: List<GeneratedRecipe>) {
+        val arr = JSONArray()
+        list.forEach { r ->
+            arr.put(JSONObject().apply {
+                put("id", r.id)
+                put("createdAtEpochMs", r.createdAtEpochMs)
+                put("title", r.title)
+                put("prepTime", r.prepTime)
+                put("servings", r.servings)
+                put("caloriesPerServing", r.caloriesPerServing)
+                put("proteinGrams", r.proteinGrams)
+                put("carbsGrams", r.carbsGrams)
+                put("fatGrams", r.fatGrams)
+                put("fiberGrams", r.fiberGrams)
+                put("whyItFitsGoal", r.whyItFitsGoal)
+                put("ingredients", JSONArray(r.ingredients))
+                put("steps", JSONArray(r.steps))
+                put("chefTips", JSONArray(r.chefTips))
+            })
+        }
+        recipesFile().writeText(arr.toString(), Charsets.UTF_8)
+    }
+
+    private fun loadSavedRecipes(): List<GeneratedRecipe> {
+        val file = recipesFile()
+        if (!file.exists()) return emptyList()
+        return try {
+            fun JSONArray?.toList(): List<String> = if (this == null) emptyList() else (0 until length()).map { optString(it) }
+            val arr = JSONArray(file.readText(Charsets.UTF_8))
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                GeneratedRecipe(
+                    id = o.optString("id"),
+                    createdAtEpochMs = o.optLong("createdAtEpochMs"),
+                    title = o.optString("title"),
+                    prepTime = o.optString("prepTime"),
+                    servings = o.optInt("servings", 1),
+                    caloriesPerServing = o.optInt("caloriesPerServing", 0),
+                    proteinGrams = o.optInt("proteinGrams", 0),
+                    carbsGrams = o.optInt("carbsGrams", 0),
+                    fatGrams = o.optInt("fatGrams", 0),
+                    fiberGrams = o.optInt("fiberGrams", 0),
+                    whyItFitsGoal = o.optString("whyItFitsGoal", ""),
+                    ingredients = o.optJSONArray("ingredients").toList(),
+                    steps = o.optJSONArray("steps").toList(),
+                    chefTips = o.optJSONArray("chefTips").toList()
                 )
             }
         } catch (_: Exception) {
